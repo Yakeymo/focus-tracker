@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0f0f0f">
+<title>集中トラッカー</title>
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0f0f0f;--bg2:#181818;--bg3:#222;--border:rgba(255,255,255,0.08);--border2:rgba(255,255,255,0.15);--text:#f0f0f0;--text2:#888;--text3:#555;--green:#22c55e;--green-bg:rgba(34,197,94,0.12);--green-border:rgba(34,197,94,0.3);--red:#ef4444;--red-bg:rgba(239,68,68,0.12);--red-border:rgba(239,68,68,0.3);--amber:#f59e0b;--amber-bg:rgba(245,158,11,0.12);--amber-border:rgba(245,158,11,0.3);--blue:#3b82f6;--blue-bg:rgba(59,130,246,0.12);--blue-border:rgba(59,130,246,0.3);--radius:12px;--radius-sm:8px;--mono:'DM Mono',monospace;--sans:'Noto Sans JP',sans-serif;--safe-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:15px;overflow:hidden}
+body{display:flex;flex-direction:column;max-width:480px;margin:0 auto;position:relative}
+.header{padding:16px 20px 12px;border-bottom:1px solid var(--border);flex-shrink:0;display:flex;align-items:center;justify-content:space-between}
+.header-title{font-family:var(--mono);font-size:13px;color:var(--text2);letter-spacing:1px}
+.header-right{display:flex;align-items:center;gap:8px}
+.sync-btn{font-size:11px;padding:4px 10px;border-radius:6px;border:1px solid var(--border2);background:transparent;color:var(--text2);cursor:pointer;font-family:var(--sans)}
+.sync-btn:hover{background:var(--bg3)}
+.sync-dot{width:6px;height:6px;border-radius:50%;background:var(--text3)}
+.sync-dot.ok{background:var(--green)}.sync-dot.error{background:var(--red)}
+.content{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:calc(64px + var(--safe-bottom))}
+.tabbar{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;background:var(--bg);border-top:1px solid var(--border);display:flex;padding-bottom:var(--safe-bottom)}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px 4px;cursor:pointer;gap:3px;border:none;background:transparent;color:var(--text3);font-family:var(--sans);font-size:10px;transition:color 0.15s}
+.tab.active{color:var(--text)}
+.tab svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.section{display:none;padding:0 16px}.section.active{display:block}
+.dbanner{margin:14px 0 10px;padding:12px 14px;border-radius:var(--radius);border:1px solid;display:flex;gap:10px;align-items:flex-start}
+.dbanner-icon{font-size:16px;line-height:1.4;flex-shrink:0}
+.dbanner-title{font-size:13px;font-weight:500;margin-bottom:2px}
+.dbanner-sub{font-size:11px;line-height:1.5;opacity:0.8}
+.dbanner.danger{background:var(--red-bg);border-color:var(--red-border);color:#fca5a5}
+.dbanner.caution{background:var(--amber-bg);border-color:var(--amber-border);color:#fcd34d}
+.dbanner.safe{background:var(--green-bg);border-color:var(--green-border);color:#86efac}
+.impulse-card{background:var(--amber-bg);border:1px solid var(--amber-border);border-radius:var(--radius);padding:14px;margin-bottom:10px}
+.impulse-title{font-size:12px;font-weight:500;color:#fcd34d;margin-bottom:8px}
+.impulse-steps{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-bottom:10px}
+.istep{background:rgba(245,158,11,0.2);color:#fcd34d;border-radius:20px;padding:4px 10px;font-size:12px;font-weight:500}
+.iarr{color:#f59e0b;font-size:11px}
+.impulse-btn{width:100%;padding:11px;background:#f59e0b;color:#0f0f0f;border:none;border-radius:var(--radius-sm);font-size:14px;font-weight:700;cursor:pointer;font-family:var(--sans);transition:opacity 0.15s}
+.impulse-btn:active{opacity:0.8}
+.impulse-cnt{text-align:center;font-size:11px;color:#fbbf24;margin-top:6px}
+.permit-card{background:var(--green-bg);border:1px solid var(--green-border);border-radius:var(--radius);padding:12px 14px;margin-bottom:10px}
+.permit-title{font-size:12px;font-weight:500;color:#86efac;margin-bottom:8px}
+.permit-slots{display:flex;gap:6px;flex-wrap:wrap}
+.pslot{padding:5px 12px;border-radius:20px;font-size:12px;border:1px solid rgba(34,197,94,0.3);background:rgba(34,197,94,0.08);color:#86efac;cursor:pointer;font-family:var(--sans)}
+.pslot.used{background:rgba(34,197,94,0.25);border-color:rgba(34,197,94,0.6);opacity:0.6}
+.timer-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:20px;text-align:center;margin-bottom:10px}
+.timer-display{font-family:var(--mono);font-size:44px;font-weight:500;letter-spacing:3px;color:var(--text);line-height:1}
+.timer-status{font-size:11px;color:var(--text2);margin-top:6px;margin-bottom:14px;font-family:var(--mono)}
+.timer-btns{display:flex;gap:8px;justify-content:center}
+.tbtn{padding:9px 20px;border-radius:var(--radius-sm);border:1px solid var(--border2);background:transparent;color:var(--text);font-size:13px;cursor:pointer;display:flex;align-items:center;gap:5px;font-family:var(--sans);transition:background 0.15s}
+.tbtn:hover{background:var(--bg3)}.tbtn.running{border-color:var(--red-border);color:#fca5a5}
+.stamp-label{font-size:11px;color:var(--text2);margin-bottom:8px;font-family:var(--mono);letter-spacing:0.5px}
+.stamp-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.sbtn{padding:22px 14px;border-radius:var(--radius);border:1px solid var(--border);background:var(--bg2);cursor:pointer;text-align:center;transition:all 0.15s;-webkit-user-select:none}
+.sbtn:active{transform:scale(0.96)}
+.sbtn.focus-btn:hover,.sbtn.focus-btn:active{background:var(--green-bg);border-color:var(--green-border)}
+.sbtn.dis-btn:hover,.sbtn.dis-btn:active{background:var(--red-bg);border-color:var(--red-border)}
+.sicon{font-size:26px;margin-bottom:5px}.stext{font-size:14px;font-weight:500;color:var(--text)}.ssub{font-size:11px;color:var(--text2);margin-top:2px}
+.reasons-panel{display:none;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:12px;margin-bottom:10px}
+.reasons-label{font-size:11px;color:var(--text2);margin-bottom:8px;font-family:var(--mono)}
+.chips{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px}
+.chip{padding:5px 11px;border-radius:20px;font-size:12px;border:1px solid var(--border2);background:transparent;color:var(--text2);cursor:pointer;font-family:var(--sans);transition:all 0.15s}
+.chip.sel{background:var(--red-bg);border-color:var(--red-border);color:#fca5a5}
+.chip.hot{border-color:rgba(239,68,68,0.4);color:#fca5a5}
+.confirm-btn{width:100%;padding:10px;background:var(--bg3);color:var(--text);border:1px solid var(--border2);border-radius:var(--radius-sm);font-size:13px;cursor:pointer;font-family:var(--sans)}
+.toast{position:fixed;top:70px;left:50%;transform:translateX(-50%) translateY(-10px);background:var(--bg3);border:1px solid var(--border2);border-radius:var(--radius-sm);padding:10px 16px;font-size:13px;color:var(--text);opacity:0;transition:all 0.25s;pointer-events:none;white-space:nowrap;z-index:100;max-width:90vw}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.toast.green{border-color:var(--green-border);color:#86efac}.toast.red{border-color:var(--red-border);color:#fca5a5}
+.stats4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:14px 0 10px}
+.sbox{background:var(--bg2);border-radius:var(--radius-sm);padding:10px 6px;text-align:center;border:1px solid var(--border)}
+.snum{font-size:20px;font-weight:700;font-family:var(--mono);color:var(--text)}.slbl{font-size:10px;color:var(--text2);margin-top:2px;line-height:1.3}
+.sh{font-size:10px;font-weight:500;color:var(--text3);letter-spacing:1px;text-transform:uppercase;margin:14px 0 8px;font-family:var(--mono)}
+.log-entry{display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--bg2);margin-bottom:4px}
+.le-icon{font-size:14px;width:20px;text-align:center}.le-time{font-size:11px;color:var(--text2);min-width:36px;font-family:var(--mono)}.le-desc{font-size:12px;color:var(--text);flex:1}
+.badge{display:inline-block;padding:1px 7px;border-radius:20px;font-size:10px;font-family:var(--mono)}
+.bf{background:var(--green-bg);color:#86efac;border:1px solid var(--green-border)}.bd{background:var(--red-bg);color:#fca5a5;border:1px solid var(--red-border)}.bs{background:var(--blue-bg);color:#93c5fd;border:1px solid var(--blue-border)}.bi{background:var(--amber-bg);color:#fcd34d;border:1px solid var(--amber-border)}
+.empty{text-align:center;padding:40px 20px;color:var(--text3);font-size:13px;line-height:1.8}
+.heatmap{display:grid;grid-template-columns:36px repeat(8,1fr);gap:2px;margin-bottom:8px}
+.hm-lbl{font-size:9px;color:var(--text3);text-align:right;padding-right:4px;display:flex;align-items:center;justify-content:flex-end;font-family:var(--mono)}.hm-h{font-size:9px;color:var(--text3);text-align:center;font-family:var(--mono)}
+.hm-cell{height:26px;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:500;font-family:var(--mono)}
+.hm0{background:var(--bg3);color:var(--text3)}.hm1{background:rgba(34,197,94,0.2);color:#86efac}.hm2{background:rgba(245,158,11,0.25);color:#fcd34d}.hm3{background:rgba(239,68,68,0.25);color:#fca5a5}.hm4{background:rgba(239,68,68,0.55);color:#fff}
+.fbar-row{margin-bottom:8px}.fbar-meta{display:flex;justify-content:space-between;margin-bottom:3px;font-size:12px}.fbar-name{color:var(--text)}.fbar-cnt{color:var(--text2);font-family:var(--mono)}.fbar-track{height:5px;background:var(--bg3);border-radius:3px;overflow:hidden}.fbar-fill{height:100%;border-radius:3px;transition:width 0.6s ease}
+.wd-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:1rem}
+.wd-box{border-radius:var(--radius-sm);padding:10px 6px;text-align:center;border:1px solid var(--border)}.wd-day{font-size:15px;font-weight:700;font-family:var(--mono)}.wd-val{font-size:10px;margin-top:2px;font-family:var(--mono)}.wd-risk{font-size:10px;margin-top:1px}
+.gcard{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:14px;margin-bottom:8px}.gtitle{font-size:13px;font-weight:500;color:var(--text)}.gsub{font-size:11px;color:var(--text2);margin-top:2px;font-family:var(--mono)}.pbar{height:5px;background:var(--bg3);border-radius:3px;overflow:hidden;margin:8px 0 6px}.pfill{height:100%;border-radius:3px;transition:width 0.5s ease}.gfoot{display:flex;justify-content:space-between;align-items:center}.gpct{font-size:11px;color:var(--text2);font-family:var(--mono)}.reward{font-size:11px;padding:2px 8px;border-radius:20px;background:var(--amber-bg);color:#fcd34d;border:1px solid var(--amber-border)}
+.setting-group{margin-bottom:16px}.setting-label{font-size:11px;color:var(--text2);margin-bottom:6px;font-family:var(--mono);letter-spacing:0.5px}.setting-note{font-size:11px;color:var(--text3);margin-top:4px;line-height:1.5}
+.inp{width:100%;padding:10px 12px;background:var(--bg2);border:1px solid var(--border2);border-radius:var(--radius-sm);color:var(--text);font-size:14px;font-family:var(--sans);outline:none;-webkit-appearance:none}
+.inp:focus{border-color:rgba(255,255,255,0.3)}.inp-row{display:flex;gap:6px}.inp-row .inp{flex:1}
+.save-btn{padding:10px 16px;background:var(--text);color:var(--bg);border:none;border-radius:var(--radius-sm);font-size:13px;font-weight:700;cursor:pointer;font-family:var(--sans);white-space:nowrap}
+.save-btn:active{opacity:0.8}
+.danger-note{background:var(--red-bg);border:1px solid var(--red-border);border-radius:var(--radius-sm);padding:10px 12px;font-size:11px;color:#fca5a5;line-height:1.6;margin-top:6px}
+.section-divider{height:1px;background:var(--border);margin:20px 0}
+.trend-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+.trend-box{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px 8px;text-align:center}.trend-num{font-size:18px;font-weight:700;font-family:var(--mono)}.trend-lbl{font-size:10px;color:var(--text2);margin-top:3px;line-height:1.4}
+.key-badge{display:inline-flex;align-items:center;gap:6px;background:var(--green-bg);border:1px solid var(--green-border);border-radius:var(--radius-sm);padding:6px 10px;font-size:12px;color:#86efac;font-family:var(--mono);margin-top:6px}
+::-webkit-scrollbar{width:3px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
+</style>
+</head>
+<body>
+<div class="header">
+  <span class="header-title">FOCUS TRACKER</span>
+  <div class="header-right">
+    <span class="sync-dot" id="sync-dot"></span>
+    <button class="sync-btn" onclick="showTab('settings')">設定</button>
+  </div>
+</div>
+
+<div class="content">
+  <!-- RECORD -->
+  <div id="tab-record" class="section active">
+    <div id="danger-banner"></div>
+    <div class="impulse-card">
+      <div class="impulse-title">⚡ ニュースを見たくなったら</div>
+      <div class="impulse-steps">
+        <span class="istep">① 立つ</span><span class="iarr">→</span>
+        <span class="istep">② 水を一口</span><span class="iarr">→</span>
+        <span class="istep">③ 2分だけ作業</span>
+      </div>
+      <button class="impulse-btn" onclick="logImpulse()">💪 我慢できた — ルール実行</button>
+      <div class="impulse-cnt" id="impulse-cnt">今日の我慢成功：0回</div>
+    </div>
+    <div class="permit-card">
+      <div class="permit-title">🕐 今日のニュース許可タイム（1日2回）</div>
+      <div class="permit-slots" id="permit-slots"></div>
+    </div>
+    <div class="timer-card">
+      <div class="timer-display" id="timer-display">00:00:00</div>
+      <div class="timer-status" id="timer-status">-- 未開始 --</div>
+      <div class="timer-btns">
+        <button class="tbtn" id="btn-session" onclick="toggleSession()">
+          <svg viewBox="0 0 24 24" width="16" height="16" id="session-icon"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+          <span id="session-label">開始</span>
+        </button>
+        <button class="tbtn" onclick="stopSession()" id="btn-stop" style="display:none">
+          <svg viewBox="0 0 24 24" width="16" height="16"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/></svg>終了
+        </button>
+      </div>
+    </div>
+    <div class="stamp-label">▸ 今この瞬間の状態</div>
+    <div class="stamp-grid">
+      <button class="sbtn focus-btn" onclick="stamp('focus')">
+        <div class="sicon">✅</div><div class="stext">集中できた</div><div class="ssub">業務に集中中</div>
+      </button>
+      <button class="sbtn dis-btn" onclick="stamp('distract')">
+        <div class="sicon">❌</div><div class="stext">気が散った</div><div class="ssub">よそ見・中断</div>
+      </button>
+    </div>
+    <div class="reasons-panel" id="reasons-panel">
+      <div class="reasons-label">▸ 要因（複数可）</div>
+      <div class="chips" id="chips">
+        <span class="chip hot" onclick="tc(this,'Web閲覧')">Web閲覧 🔥</span>
+        <span class="chip hot" onclick="tc(this,'動画')">動画 🔥</span>
+        <span class="chip" onclick="tc(this,'葛藤・迷い')">葛藤・迷い</span>
+        <span class="chip" onclick="tc(this,'未解決事件')">未解決事件 ⚠</span>
+        <span class="chip" onclick="tc(this,'野球中継')">野球中継</span>
+        <span class="chip" onclick="tc(this,'SNS')">SNS</span>
+        <span class="chip" onclick="tc(this,'その他')">その他</span>
+      </div>
+      <button class="confirm-btn" onclick="confirmDistract()">✓ 記録する</button>
+    </div>
+    <div id="last-stamp" style="margin-top:10px"></div>
+  </div>
+
+  <!-- LOG -->
+  <div id="tab-log" class="section">
+    <div class="stats4">
+      <div class="sbox"><div class="snum" id="stat-f">0</div><div class="slbl">集中</div></div>
+      <div class="sbox"><div class="snum" id="stat-d">0</div><div class="slbl">気散り</div></div>
+      <div class="sbox"><div class="snum" id="stat-r">—</div><div class="slbl">集中率</div></div>
+      <div class="sbox"><div class="snum" id="stat-i">0</div><div class="slbl">我慢<br>成功</div></div>
+    </div>
+    <div class="sh">今日の記録</div>
+    <div id="log-list"><div class="empty">まだ記録がありません</div></div>
+    <div style="height:12px"></div>
+    <button onclick="manualSync()" style="width:100%;padding:12px;background:var(--bg2);border:1px solid var(--border2);border-radius:var(--radius-sm);color:var(--text);font-size:13px;cursor:pointer;font-family:var(--sans)">📤 Google Sheetsに送信</button>
+    <div style="height:16px"></div>
+  </div>
+
+  <!-- INSIGHTS -->
+  <div id="tab-insights" class="section">
+    <div style="height:14px"></div>
+    <div class="sh">過去データから判明したパターン</div>
+    <div class="trend-row">
+      <div class="trend-box"><div class="trend-num" style="color:#86efac">↓44%</div><div class="trend-lbl">1月→2月<br>他事割合改善</div></div>
+      <div class="trend-box"><div class="trend-num" style="color:#fca5a5">34%</div><div class="trend-lbl">17時台に<br>気散り集中</div></div>
+      <div class="trend-box"><div class="trend-num" style="color:#fcd34d">火・水</div><div class="trend-lbl">最も危険な<br>曜日</div></div>
+    </div>
+    <div class="sh">時間帯ヒートマップ（過去実績）</div>
+    <div class="heatmap" id="heatmap"></div>
+    <div style="font-size:10px;color:var(--text3);margin-bottom:14px;font-family:var(--mono)">緑=安全 / 黄=注意 / 赤=危険</div>
+    <div class="sh">要因ランキング（過去実績）</div>
+    <div id="factor-rank"></div>
+    <div class="sh">曜日別リスク（過去実績）</div>
+    <div class="wd-grid" id="wd-grid"></div>
+    <div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:12px;font-size:12px;color:var(--text2);line-height:1.7;margin-bottom:16px">記録を続けるだけで抑制効果があります。1月→2月で44%改善した事実がそれを証明しています。</div>
+  </div>
+
+  <!-- GOAL -->
+  <div id="tab-goal" class="section">
+    <div style="height:14px"></div>
+    <div class="sh">今週の目標</div>
+    <div class="gcard">
+      <div class="gtitle">集中スタンプ 目標回数</div>
+      <div class="gsub" id="gf-sub">今週: 0 / 50回</div>
+      <div class="pbar"><div class="pfill" id="gf-bar" style="width:0%;background:#22c55e"></div></div>
+      <div class="gfoot"><span class="gpct"><span id="gf-pct">0</span>%</span><span class="reward">🎁 好きなランチ</span></div>
+    </div>
+    <div class="gcard">
+      <div class="gtitle">危険ゾーンをゼロで乗り切った日</div>
+      <div class="gsub" id="gz-sub">今週: 0 / 5日</div>
+      <div class="pbar"><div class="pfill" id="gz-bar" style="width:0%;background:#ef4444"></div></div>
+      <div class="gfoot"><span class="gpct"><span id="gz-pct">0</span>%</span><span class="reward">🎁 映画鑑賞</span></div>
+    </div>
+    <div class="gcard">
+      <div class="gtitle">我慢成功 週間目標</div>
+      <div class="gsub" id="gi-sub">今週: 0 / 20回</div>
+      <div class="pbar"><div class="pfill" id="gi-bar" style="width:0%;background:#f59e0b"></div></div>
+      <div class="gfoot"><span class="gpct"><span id="gi-pct">0</span>%</span><span class="reward">🎁 スイーツ</span></div>
+    </div>
+    <div style="height:16px"></div>
+  </div>
+
+  <!-- SETTINGS -->
+  <div id="tab-settings" class="section">
+    <div style="height:14px"></div>
+
+    <div class="setting-group">
+      <div class="setting-label">GOOGLE SHEETS 連携</div>
+      <div class="inp-row" style="margin-bottom:6px">
+        <input class="inp" type="url" id="gas-url" placeholder="Apps Script のウェブアプリURL">
+        <button class="save-btn" onclick="saveGasUrl()">保存</button>
+      </div>
+      <div class="inp-row">
+        <input class="inp" type="text" id="gas-key" placeholder="シークレットキー（gas_code.gs に設定したもの）">
+        <button class="save-btn" onclick="saveGasKey()">保存</button>
+      </div>
+      <div id="gas-status" style="margin-top:8px;font-size:11px;color:var(--text2)"></div>
+      <div id="key-status"></div>
+    </div>
+
+    <div class="section-divider"></div>
+
+    <div class="setting-group">
+      <div class="setting-label">ニュース許可タイム</div>
+      <div class="inp-row">
+        <input class="inp" type="time" id="pt1" value="12:30">
+        <input class="inp" type="time" id="pt2" value="15:30">
+        <button class="save-btn" onclick="savePermits()">保存</button>
+      </div>
+      <div class="danger-note">⚠ 過去データより17時台は最危険ゾーン。17時以降の設定は非推奨。</div>
+    </div>
+
+    <div class="section-divider"></div>
+
+    <div class="setting-group">
+      <div class="setting-label">週間集中目標回数</div>
+      <div class="inp-row">
+        <input class="inp" type="number" id="goal-inp" placeholder="50" min="1" max="500">
+        <button class="save-btn" onclick="saveGoal()">保存</button>
+      </div>
+    </div>
+
+    <div class="section-divider"></div>
+
+    <div class="setting-group">
+      <div class="setting-label">データ管理</div>
+      <button onclick="exportCSV()" style="width:100%;padding:10px;background:var(--bg2);border:1px solid var(--border2);border-radius:var(--radius-sm);color:var(--text);font-size:13px;cursor:pointer;font-family:var(--sans);margin-bottom:6px">📥 CSVダウンロード（バックアップ）</button>
+      <button onclick="clearData()" style="width:100%;padding:10px;background:transparent;border:1px solid var(--red-border);border-radius:var(--radius-sm);color:#fca5a5;font-size:13px;cursor:pointer;font-family:var(--sans)">🗑 全データ削除</button>
+    </div>
+    <div style="height:16px"></div>
+  </div>
+</div>
+
+<div class="tabbar">
+  <button class="tab active" id="tab-btn-record" onclick="showTab('record')">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/></svg>記録
+  </button>
+  <button class="tab" id="tab-btn-log" onclick="showTab('log')">
+    <svg viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>ログ
+  </button>
+  <button class="tab" id="tab-btn-insights" onclick="showTab('insights')">
+    <svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>傾向
+  </button>
+  <button class="tab" id="tab-btn-goal" onclick="showTab('goal')">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89L17 22l-5-3-5 3 1.523-9.11"/></svg>目標
+  </button>
+  <button class="tab" id="tab-btn-settings" onclick="showTab('settings')">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>設定
+  </button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const PAST_HEATMAP={'09':7,'10':2,'11':2,'13':1,'14':4,'15':2,'16':5,'17':12};
+const PAST_FACTORS=[{name:'Web閲覧',count:25,pct:71},{name:'動画',count:6,pct:17},{name:'葛藤・迷い',count:2,pct:6},{name:'その他',count:2,pct:6}];
+const PAST_WD=[{day:'月',avg:0.20,risk:'低',color:'#16a34a'},{day:'火',avg:0.73,risk:'高',color:'#dc2626'},{day:'水',avg:0.53,risk:'中高',color:'#d97706'},{day:'木',avg:0.39,risk:'中',color:'#ca8a04'},{day:'金',avg:0.17,risk:'低',color:'#16a34a'}];
+const DANGER_H=['09','17'];
+const CAUTION_H=['14','16'];
+
+let logs=[],goalTarget=50,permitTimes=['12:30','15:30'],gasUrl='',gasKey='';
+let sessionRunning=false,sessionStart=null,timerInterval=null,pendingReasons=[];
+
+function load(){
+  try{
+    logs=JSON.parse(localStorage.getItem('ft_logs')||'[]');
+    goalTarget=parseInt(localStorage.getItem('ft_goal')||'50');
+    permitTimes=JSON.parse(localStorage.getItem('ft_permits')||'["12:30","15:30"]');
+    gasUrl=localStorage.getItem('ft_gasurl')||'';
+    gasKey=localStorage.getItem('ft_gaskey')||'';
+    if(gasUrl) document.getElementById('gas-url').value=gasUrl;
+    if(gasKey) document.getElementById('gas-key').value=gasKey;
+    document.getElementById('pt1').value=permitTimes[0];
+    document.getElementById('pt2').value=permitTimes[1];
+    document.getElementById('goal-inp').value=goalTarget;
+  }catch(e){}
+  updateSyncDot();
+}
+function save(){try{localStorage.setItem('ft_logs',JSON.stringify(logs));}catch(e){}}
+
+function showTab(name){
+  const names=['record','log','insights','goal','settings'];
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  document.getElementById('tab-btn-'+name).classList.add('active');
+  if(name==='log') renderLog();
+  if(name==='goal') renderGoal();
+  if(name==='insights') renderInsights();
+  if(name==='record'){renderPermitSlots();updateDangerBanner();updateImpCnt();}
+}
+
+function updateDangerBanner(){
+  const h=String(new Date().getHours()).padStart(2,'0');
+  const wd=['日','月','火','水','木','金','土'][new Date().getDay()];
+  const el=document.getElementById('danger-banner');
+  if(DANGER_H.includes(h)){
+    const msg=h==='09'?'朝イチは立ち上がり失敗が多い時間帯（過去: 7件）。開始トリガーを意識して。':'終業前の最危険ゾーン（過去: 12件/時）。今日の正念場。';
+    el.innerHTML=`<div class="dbanner danger"><span class="dbanner-icon">⚠</span><div><div class="dbanner-title">危険ゾーン — ${h}時台</div><div class="dbanner-sub">${msg}</div></div></div>`;
+  }else if(CAUTION_H.includes(h)){
+    el.innerHTML=`<div class="dbanner caution"><span class="dbanner-icon">△</span><div><div class="dbanner-title">注意ゾーン — ${h}時台</div><div class="dbanner-sub">過去データで気散りが出やすい時間帯です。</div></div></div>`;
+  }else if(wd==='火'||wd==='水'){
+    el.innerHTML=`<div class="dbanner caution"><span class="dbanner-icon">📅</span><div><div class="dbanner-title">${wd}曜日 — 要注意</div><div class="dbanner-sub">火・水曜は過去の他事が最も多い傾向。意識的に集中を。</div></div></div>`;
+  }else{
+    el.innerHTML=`<div class="dbanner safe"><span class="dbanner-icon">✓</span><div><div class="dbanner-title">比較的安全な時間帯</div><div class="dbanner-sub">過去実績では気散りが少ない時間帯。集中のチャンス。</div></div></div>`;
+  }
+}
+
+function renderPermitSlots(){
+  const today=new Date().toDateString();
+  const used=logs.filter(l=>l.type==='permit'&&new Date(l.ts).toDateString()===today).length;
+  document.getElementById('permit-slots').innerHTML=permitTimes.map((t,i)=>{
+    const u=i<used;
+    return `<span class="pslot ${u?'used':''}" onclick="usePermit(${i})">${u?'✓':''} ${t}〜 ${u?'使用済':'15分OK'}</span>`;
+  }).join('');
+}
+function usePermit(i){
+  const today=new Date().toDateString();
+  const used=logs.filter(l=>l.type==='permit'&&new Date(l.ts).toDateString()===today).length;
+  if(i>=used){logs.unshift({type:'permit',ts:new Date().toISOString(),slot:i});save();renderPermitSlots();showToast(`⏰ 許可タイム開始 — ${permitTimes[i]}〜`,'green');}
+}
+function logImpulse(){
+  logs.unshift({type:'impulse',ts:new Date().toISOString()});save();updateImpCnt();showToast('💪 我慢成功！+1','green');
+}
+function updateImpCnt(){
+  const today=new Date().toDateString();
+  const cnt=logs.filter(l=>l.type==='impulse'&&new Date(l.ts).toDateString()===today).length;
+  document.getElementById('impulse-cnt').textContent=`今日の我慢成功：${cnt}回`;
+}
+function tc(el,val){
+  el.classList.toggle('sel');
+  pendingReasons=pendingReasons.includes(val)?pendingReasons.filter(r=>r!==val):[...pendingReasons,val];
+}
+function stamp(type){
+  if(type==='distract'){document.getElementById('reasons-panel').style.display='block';pendingReasons=[];document.querySelectorAll('.chip').forEach(c=>c.classList.remove('sel'));return;}
+  const entry={type,ts:new Date().toISOString(),note:''};
+  logs.unshift(entry);save();
+  document.getElementById('reasons-panel').style.display='none';
+  document.getElementById('last-stamp').innerHTML=`<div style="padding:9px 12px;border-radius:8px;border:1px solid var(--green-border);background:var(--green-bg);font-size:13px;color:#86efac">✅ 集中できた — ${fmtTime(new Date())}</div>`;
+  showToast('✅ 集中記録しました');
+}
+function confirmDistract(){
+  const note=pendingReasons.join('・')||'';
+  const entry={type:'distract',ts:new Date().toISOString(),note};
+  logs.unshift(entry);save();
+  const heavy=note.includes('未解決事件');
+  const hotFactor=note.includes('Web閲覧')||note.includes('動画');
+  let extra='';
+  if(heavy) extra='<br><span style="font-size:11px;opacity:0.8">→ 「今日の仮説」を1行書いて一旦閉じると効果的</span>';
+  else if(hotFactor) extra='<br><span style="font-size:11px;opacity:0.8">→ if-thenルールを実行してください</span>';
+  document.getElementById('last-stamp').innerHTML=`<div style="padding:9px 12px;border-radius:8px;border:1px solid ${heavy?'var(--red-border)':'rgba(239,68,68,0.25)'};background:var(--red-bg);font-size:13px;color:#fca5a5">❌ 気が散った${note?' — '+note:''}${extra}</div>`;
+  document.getElementById('reasons-panel').style.display='none';
+  pendingReasons=[];document.querySelectorAll('.chip').forEach(c=>c.classList.remove('sel'));
+  showToast('❌ 気散り記録しました');
+}
+function toggleSession(){
+  if(!sessionRunning){
+    sessionRunning=true;sessionStart=new Date();
+    document.getElementById('session-icon').innerHTML='<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>';
+    document.getElementById('session-label').textContent='一時停止';
+    document.getElementById('btn-session').classList.add('running');
+    document.getElementById('btn-stop').style.display='';
+    document.getElementById('timer-status').textContent='-- 計測中 --';
+    timerInterval=setInterval(updateTimer,1000);
+  }else{
+    sessionRunning=false;clearInterval(timerInterval);
+    document.getElementById('session-icon').innerHTML='<polygon points="5 3 19 12 5 21 5 3"/>';
+    document.getElementById('session-label').textContent='再開';
+    document.getElementById('btn-session').classList.remove('running');
+    document.getElementById('timer-status').textContent='-- 一時停止 --';
+  }
+}
+function stopSession(){
+  if(!sessionStart) return;
+  clearInterval(timerInterval);sessionRunning=false;
+  const dur=Math.floor((new Date()-sessionStart)/1000);
+  const entry={type:'session',ts:sessionStart.toISOString(),dur};
+  logs.unshift(entry);save();sessionStart=null;
+  document.getElementById('timer-display').textContent='00:00:00';
+  document.getElementById('timer-status').textContent='-- 未開始 --';
+  document.getElementById('session-icon').innerHTML='<polygon points="5 3 19 12 5 21 5 3"/>';
+  document.getElementById('session-label').textContent='開始';
+  document.getElementById('btn-session').classList.remove('running');
+  document.getElementById('btn-stop').style.display='none';
+  showToast(`⏱ セッション終了 — ${Math.floor(dur/60)}分`);
+}
+function updateTimer(){
+  if(!sessionStart) return;
+  const e=Math.floor((new Date()-sessionStart)/1000);
+  document.getElementById('timer-display').textContent=`${String(Math.floor(e/3600)).padStart(2,'0')}:${String(Math.floor((e%3600)/60)).padStart(2,'0')}:${String(e%60).padStart(2,'0')}`;
+}
+
+// ===== SHEETS SYNC (JSONP方式 — ブラウザ問わずCORSを回避) =====
+function jsonpRequest(url){
+  return new Promise((resolve, reject)=>{
+    const cbName='_gjcb'+Date.now();
+    const script=document.createElement('script');
+    const timer=setTimeout(()=>{
+      cleanup();reject(new Error('timeout'));
+    },10000);
+    function cleanup(){
+      clearTimeout(timer);
+      delete window[cbName];
+      if(script.parentNode) script.parentNode.removeChild(script);
+    }
+    window[cbName]=function(data){cleanup();resolve(data);};
+    script.src=url+'&callback='+cbName;
+    script.onerror=()=>{cleanup();reject(new Error('network error'));};
+    document.head.appendChild(script);
+  });
+}
+
+function buildUrl(entries){
+  return gasUrl
+    +'?key='+encodeURIComponent(gasKey)
+    +'&entries='+encodeURIComponent(JSON.stringify(entries));
+}
+
+function syncEntry(entry){
+  if(!gasUrl||!gasKey) return;
+  // バックグラウンド送信はサイレント（エラーは無視）
+  jsonpRequest(buildUrl([entry])).catch(()=>{});
+}
+
+async function manualSync(){
+  if(!gasUrl){showToast('設定タブでURLとキーを登録してください','red');return;}
+  if(!gasKey){showToast('設定タブでシークレットキーを登録してください','red');return;}
+  const today=new Date().toDateString();
+  const tl=logs.filter(l=>new Date(l.ts).toDateString()===today);
+  if(!tl.length){showToast('今日の記録がありません');return;}
+  if(!confirm(`今日の記録 ${tl.length} 件をSheetsに送信し、アプリから削除します。よろしいですか？`)) return;
+  showToast('📤 送信中...');
+  try{
+    const res=await jsonpRequest(buildUrl(tl));
+    if(res && res.status==='ok'){
+      logs=logs.filter(l=>new Date(l.ts).toDateString()!==today);
+      save(); renderLog();
+      showToast(`✓ 送信完了・${tl.length}件を削除しました`,'green');
+    } else {
+      showToast('送信エラー: '+(res&&res.message||'不明'),'red');
+    }
+  }catch(e){
+    showToast('送信エラー: '+e.message,'red');
+  }
+}
+
+function renderLog(){
+  const today=new Date().toDateString();
+  const tl=logs.filter(l=>new Date(l.ts).toDateString()===today);
+  const f=tl.filter(l=>l.type==='focus').length,d=tl.filter(l=>l.type==='distract').length,imp=tl.filter(l=>l.type==='impulse').length;
+  document.getElementById('stat-f').textContent=f;
+  document.getElementById('stat-d').textContent=d;
+  document.getElementById('stat-r').textContent=(f+d)>0?Math.round(f/(f+d)*100)+'%':'—';
+  document.getElementById('stat-i').textContent=imp;
+  const el=document.getElementById('log-list');
+  if(!tl.length){el.innerHTML='<div class="empty">今日の記録はありません</div>';return;}
+  el.innerHTML=tl.map(l=>{
+    const t=fmtTime(new Date(l.ts));
+    if(l.type==='session') return `<div class="log-entry"><span class="le-icon">⏱</span><span class="le-time">${t}</span><span class="le-desc"><span class="badge bs">session</span></span><span style="font-size:11px;color:var(--text2);font-family:var(--mono)">${Math.floor(l.dur/60)}m</span></div>`;
+    if(l.type==='impulse') return `<div class="log-entry"><span class="le-icon">💪</span><span class="le-time">${t}</span><span class="le-desc"><span class="badge bi">impulse</span> if-then実行</span></div>`;
+    if(l.type==='permit') return `<div class="log-entry"><span class="le-icon">⏰</span><span class="le-time">${t}</span><span class="le-desc"><span class="badge bf">permit</span> 許可タイム</span></div>`;
+    const isFocus=l.type==='focus';
+    return `<div class="log-entry"><span class="le-icon">${isFocus?'✅':'❌'}</span><span class="le-time">${t}</span><span class="le-desc"><span class="badge ${isFocus?'bf':'bd'}">${isFocus?'focus':'distract'}</span>${l.note?' '+l.note:''}</span></div>`;
+  }).join('');
+}
+function renderInsights(){
+  const hours=['09','10','11','13','14','15','16','17'];
+  let hm='<div class="hm-lbl"></div>';
+  hours.forEach(h=>{hm+=`<div class="hm-h">${h}</div>`;});
+  hm+='<div class="hm-lbl" style="font-size:9px">実績</div>';
+  hours.forEach(h=>{const v=PAST_HEATMAP[h]||0;const lvl=v===0?0:v<=2?1:v<=5?2:v<=9?3:4;hm+=`<div class="hm-cell hm${lvl}">${v||''}</div>`;});
+  document.getElementById('heatmap').innerHTML=hm;
+  document.getElementById('factor-rank').innerHTML=PAST_FACTORS.map((f,i)=>`<div class="fbar-row"><div class="fbar-meta"><span class="fbar-name">${i+1}. ${f.name}</span><span class="fbar-cnt">${f.count}回 (${f.pct}%)</span></div><div class="fbar-track"><div class="fbar-fill" style="width:${f.pct}%;background:${i===0?'#ef4444':i===1?'#f59e0b':'#6b7280'}"></div></div></div>`).join('');
+  document.getElementById('wd-grid').innerHTML=PAST_WD.map(w=>`<div class="wd-box" style="border-color:${w.color}22;background:${w.color}10"><div class="wd-day" style="color:${w.color}">${w.day}</div><div class="wd-val" style="color:${w.color}">${w.avg.toFixed(2)}h</div><div class="wd-risk" style="color:${w.color}">${w.risk}</div></div>`).join('');
+}
+function renderGoal(){
+  const w=new Date();w.setDate(w.getDate()-7);
+  const wl=logs.filter(l=>new Date(l.ts)>w);
+  const wf=wl.filter(l=>l.type==='focus').length;
+  const pf=Math.min(100,Math.round(wf/goalTarget*100));
+  document.getElementById('gf-sub').textContent=`今週: ${wf} / ${goalTarget}回`;
+  document.getElementById('gf-bar').style.width=pf+'%';
+  document.getElementById('gf-pct').textContent=pf;
+  const dayMap={};
+  wl.filter(l=>l.type==='distract').forEach(l=>{const dk=new Date(l.ts).toDateString();const h=String(new Date(l.ts).getHours()).padStart(2,'0');if(!dayMap[dk])dayMap[dk]=false;if(DANGER_H.includes(h))dayMap[dk]=true;});
+  const safe=Object.values(dayMap).filter(v=>!v).length;
+  const pz=Math.min(100,Math.round(safe/5*100));
+  document.getElementById('gz-sub').textContent=`今週: ${safe} / 5日`;
+  document.getElementById('gz-bar').style.width=pz+'%';
+  document.getElementById('gz-pct').textContent=pz;
+  const wi=wl.filter(l=>l.type==='impulse').length;
+  const pi=Math.min(100,Math.round(wi/20*100));
+  document.getElementById('gi-sub').textContent=`今週: ${wi} / 20回`;
+  document.getElementById('gi-bar').style.width=pi+'%';
+  document.getElementById('gi-pct').textContent=pi;
+}
+function saveGasUrl(){
+  gasUrl=document.getElementById('gas-url').value.trim();
+  localStorage.setItem('ft_gasurl',gasUrl);
+  updateSyncDot();
+  document.getElementById('gas-status').textContent=gasUrl?'✓ URL保存済み':'';
+  showToast(gasUrl?'✓ URL保存しました':'URLを入力してください');
+}
+function saveGasKey(){
+  gasKey=document.getElementById('gas-key').value.trim();
+  localStorage.setItem('ft_gaskey',gasKey);
+  updateSyncDot();
+  const el=document.getElementById('key-status');
+  el.innerHTML=gasKey?`<div class="key-badge">🔑 キー設定済み</div>`:'';
+  showToast(gasKey?'✓ シークレットキー保存しました':'キーを入力してください','green');
+}
+function savePermits(){
+  permitTimes=[document.getElementById('pt1').value,document.getElementById('pt2').value];
+  localStorage.setItem('ft_permits',JSON.stringify(permitTimes));
+  renderPermitSlots();showToast('✓ 許可タイム保存しました','green');
+}
+function saveGoal(){
+  const v=parseInt(document.getElementById('goal-inp').value);
+  if(v>0){goalTarget=v;localStorage.setItem('ft_goal',v);showToast('✓ 目標保存しました','green');}
+}
+function updateSyncDot(){
+  document.getElementById('sync-dot').className='sync-dot'+(gasUrl&&gasKey?' ok':'');
+}
+function exportCSV(){
+  const header='timestamp,type,duration_min,note';
+  const rows=logs.map(l=>`${l.ts},${l.type},${l.dur?Math.floor(l.dur/60):''},"${(l.note||'').replace(/"/g,'""')}"`);
+  const blob=new Blob([header+'\n'+rows.join('\n')],{type:'text/csv;charset=utf-8;'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=url;a.download=`focus_log_${new Date().toISOString().slice(0,10)}.csv`;a.click();URL.revokeObjectURL(url);
+  showToast('✓ CSVダウンロード開始','green');
+}
+function clearData(){
+  if(confirm('全データを削除しますか？この操作は取り消せません。')){logs=[];save();showToast('データを削除しました');}
+}
+let toastTimer;
+function showToast(msg,type=''){
+  const el=document.getElementById('toast');
+  el.textContent=msg;el.className='toast show'+(type?' '+type:'');
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2200);
+}
+function fmtTime(d){return d.toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});}
+
+load();updateDangerBanner();updateImpCnt();renderPermitSlots();
+setInterval(()=>{if(document.getElementById('tab-record').classList.contains('active'))updateDangerBanner();},60000);
+</script>
+</body>
+</html>
